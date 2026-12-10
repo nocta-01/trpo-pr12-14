@@ -1,29 +1,27 @@
 <template>
   <div class="app-container">
-    <h1>Менеджер задач (Vue 3)</h1>
+    <h1>Менеджер задач (Composition API)</h1>
 
-    <!-- Состояния интерфейса (Пункт 9) -->
+    <!-- Состояния интерфейса -->
     <div v-if="loading" class="state-message">Загрузка...</div>
     <div v-else-if="error" class="state-message error">{{ error }}</div>
     <div v-else-if="visibleItems.length === 0" class="state-message empty">
       Нет задач по выбранному фильтру.
     </div>
 
-    <!-- Успешное состояние -->
     <div v-else>
       <FilterPanel 
-        :filters="filters" 
-        :currentFilter="currentFilter" 
-        @change-filter="currentFilter = $event" 
+        v-model="currentFilter"
       />
       
       <ItemList 
         :items="visibleItems" 
         @remove="removeItem" 
+        @toggle="toggleStatus"
       />
     </div>
 
-    <!-- Форма добавления (Пункт 10) -->
+    <!-- Форма добавления -->
     <div class="add-form">
       <h3>Добавить задачу</h3>
       <div class="input-group">
@@ -33,93 +31,50 @@
           placeholder="Название задачи"
           :class="{ 'input-error': formError }"
         >
-        <button @click="addItem">Добавить</button>
+        <button @click="handleAdd">Добавить</button>
       </div>
       <p v-if="formError" class="error-text">{{ formError }}</p>
     </div>
   </div>
 </template>
 
-<script>
+<script setup>
+import { ref } from 'vue'
 import FilterPanel from './components/FilterPanel.vue'
 import ItemList from './components/ItemList.vue'
-import itemsData from './data/items.json'
-import filtersData from './data/filters.json'
+import { useItems } from './composables/useItems'
 
-export default {
-  name: 'App',
-  components: {
-    FilterPanel,
-    ItemList
-  },
-  data() {
-    return {
-      items: [],
-      filters: filtersData,
-      currentFilter: 'all',
-      loading: true,
-      error: null,
-      newItemTitle: '',
-      formError: null
-    }
-  },
-  computed: {
-    // Фильтрация (Пункт 8)
-    visibleItems() {
-      if (this.currentFilter === 'all') {
-        return this.items;
-      }
-      return this.items.filter(item => item.status === this.currentFilter);
-    }
-  },
-  methods: {
-    // Удаление (Пункт 7)
-    removeItem(id) {
-      this.items = this.items.filter(item => item.id !== id);
-    },
-    // Добавление (Пункт 10)
-    addItem() {
-      if (!this.newItemTitle.trim()) {
-        this.formError = 'Название задачи не может быть пустым';
-        return;
-      }
-      this.formError = null;
+// Используем наш composable
+const { 
+  currentFilter, 
+  loading, 
+  error, 
+  visibleItems, 
+  addItem, 
+  removeItem, 
+  toggleStatus 
+} = useItems()
 
-      const newId = this.items.length ? Math.max(...this.items.map(i => i.id)) + 1 : 1;
-      
-      this.items.push({
-        id: newId,
-        title: this.newItemTitle,
-        status: 'new',
-        priority: 1
-      });
-      
-      this.newItemTitle = '';
-    }
-  },
-  // Имитация загрузки данных (Пункт 5 и Lifecycle)
-  mounted() {
-    setTimeout(() => {
-      this.items = itemsData;
-      this.loading = false;
-    }, 500); // Задержка 0.5 сек для демонстрации loading
+// Локальное состояние для формы
+const newItemTitle = ref('')
+const formError = ref(null)
+
+const handleAdd = () => {
+  if (!newItemTitle.value.trim()) {
+    formError.value = 'Название задачи не может быть пустым'
+    return
+  }
+  formError.value = null
+  const success = addItem(newItemTitle.value)
+  if (success) {
+    newItemTitle.value = ''
   }
 }
 </script>
 
 <style>
-.app-container {
-  max-width: 800px;
-  margin: 0 auto;
-  padding: 20px;
-  font-family: sans-serif;
-}
-.state-message {
-  padding: 20px;
-  text-align: center;
-  background: #edf2f7;
-  border-radius: 8px;
-}
+.app-container { max-width: 800px; margin: 0 auto; padding: 20px; font-family: sans-serif; }
+.state-message { padding: 20px; text-align: center; background: #edf2f7; border-radius: 8px; }
 .state-message.error { background: #fff5f5; color: #e53e3e; }
 .state-message.empty { background: #fffff0; color: #d69e2e; }
 .add-form { margin-top: 30px; padding: 20px; background: #f8f9fa; border-radius: 8px; }
