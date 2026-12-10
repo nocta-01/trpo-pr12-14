@@ -1,5 +1,7 @@
 import { ref, computed, onMounted } from 'vue'
 import itemsData from '../data/items.json'
+import brokenItemsData from '../data/broken_items.json'
+import { sanitizeItems, filterItems } from '../utils/dataHelpers'
 
 export function useItems() {
   const items = ref([])
@@ -8,25 +10,27 @@ export function useItems() {
   const error = ref(null)
 
   // Загрузка данных
-  onMounted(() => {
-    // Имитация задержки сети
+  const loadData = (data) => {
+    loading.value = true
     setTimeout(() => {
       try {
-        items.value = itemsData
+        // Применяем очистку данных при загрузке!
+        items.value = sanitizeItems(data)
       } catch (e) {
         error.value = 'Ошибка загрузки данных'
       } finally {
         loading.value = false
       }
     }, 300)
+  }
+
+  onMounted(() => {
+    loadData(itemsData)
   })
 
-  // Вычисляемое свойство для фильтрации (Composition API)
+  // Вычисляемое свойство для фильтрации
   const visibleItems = computed(() => {
-    if (currentFilter.value === 'all') return items.value;
-    if (currentFilter.value === 'active') return items.value.filter(i => i.active);
-    if (currentFilter.value === 'inactive') return items.value.filter(i => !i.active);
-    return items.value;
+    return filterItems(items.value, currentFilter.value)
   })
 
   // Метод добавления
@@ -46,12 +50,17 @@ export function useItems() {
     items.value = items.value.filter(i => i.id !== id)
   }
 
-  // Метод переключения статуса (для кнопки в карточке)
+  // Метод переключения статуса
   const toggleStatus = (id) => {
     const item = items.value.find(i => i.id === id)
     if (item) {
       item.active = !item.active
     }
+  }
+
+  // Метод для тестирования "битых" данных (B04)
+  const loadBrokenData = () => {
+    loadData(brokenItemsData)
   }
 
   return {
@@ -62,6 +71,7 @@ export function useItems() {
     visibleItems,
     addItem,
     removeItem,
-    toggleStatus
+    toggleStatus,
+    loadBrokenData
   }
 }
